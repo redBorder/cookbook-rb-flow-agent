@@ -360,6 +360,16 @@ action :remove do
       only_if { ::Dir.exist?(config_dir) }
     end
 
+    file '/etc/rsyslog.d/arp.conf' do
+      action :delete
+      notifies :restart, 'service[rsyslog]', :delayed
+    end
+
+    service 'rsyslog' do
+      supports status: true, restart: true
+      action :nothing
+    end
+
     directory '/etc/systemd/system/redborder-flow-agent@.service.d' do
       recursive true
       action :delete
