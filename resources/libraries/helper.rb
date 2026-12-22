@@ -28,6 +28,25 @@ module RbFlowAgent
       end
     end
 
+    def flow_agent_proxy?
+      node.role?('proxy-sensor')
+    end
+
+    # Output to the manager http2k. The url has the uuid of this node, http2k rejects the ones it doesn't
+    # know; the flows keep the uuid of their flow sensor. url is nil when the node isn't registered yet.
+    def flow_agent_http2k
+      cdomain = node.dig('redborder', 'cdomain').to_s
+      sensor_uuid = node.dig('redborder', 'sensor_uuid').to_s
+      insecure = node.dig('redborder', 'http2k', 'insecure')
+      insecure = new_resource.http2k_insecure if insecure.nil?
+
+      {
+        url: cdomain.empty? || sensor_uuid.empty? ? nil : "https://http2k.#{cdomain}/rbdata/#{sensor_uuid}/#{new_resource.kafka_topic}",
+        ca_file: (node.dig('redborder', 'http2k', 'ca_file') || new_resource.http2k_ca_file).to_s,
+        insecure: [true, 'true', 1, '1'].include?(insecure),
+      }
+    end
+
     def flow_agent_flow_sensors
       search(:node, 'role:flow-sensor')
     rescue => e
@@ -51,7 +70,7 @@ module RbFlowAgent
       (flow_sensor && flow_sensor.dig('redborder', 'homenets') || []).map { |h| h['value'] }.compact
     end
 
-    # Fields f2k used to add, now added by the agent itself when it writes to kafka
+    # Fields f2k used to add, now added by the agent itself with the redborder output
     def flow_agent_enrichment(flow_sensor)
       redborder = flow_sensor['redborder'] || {}
       enrichment = {

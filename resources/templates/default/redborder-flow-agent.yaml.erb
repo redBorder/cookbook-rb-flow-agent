@@ -80,3 +80,8 @@ kafka:
   topic: <%= @kafka_topic.to_json %>
   batch_size: <%= s['batch_size'] %>
   compression: <%= s['compression'].to_json %>
+
+http2k:
+  url: <%= @http2k[:url].to_s.to_json %>
+  ca_file: <%= @http2k[:ca_file].to_json %>
+  insecure: <%= @http2k[:insecure] %>
