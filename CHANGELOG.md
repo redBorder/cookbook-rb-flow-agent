@@ -1,6 +1,11 @@
 cookbook-rb-flow-agent CHANGELOG
 ===============
 
+## 1.1.0
+
+  - manegron
+    - [8ae12c5] Adding only upload in active erchef
+
 ## 1.0.2
 
   - Juan Soto
