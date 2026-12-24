@@ -1,6 +1,15 @@
 cookbook-rb-flow-agent CHANGELOG
 ===============
 
+## 1.1.1
+
+  - Miguel Negrón
+    - [b27492d] Merge pull request #4 from redBorder/bugfix/arpwatch_el9_options
+  - manegron
+    - [b27492d] Merge pull request #4 from redBorder/bugfix/arpwatch_el9_options
+    - [05482d6] Disable the arpwatch mail in arpwatch@.service
+    - [1687faf] Fix arpwatch startup on EL9 with one instance per ARP interface
+
 ## 1.1.0
 
   - manegron
