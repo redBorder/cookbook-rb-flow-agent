@@ -15,6 +15,10 @@ ExecStartPre=+/bin/sh -c 'test -f /var/lib/arpwatch/arp-%i.dat || install -o arp
 ExecStart=/usr/sbin/arpwatch -u arpwatch -F -i %i -f /var/lib/arpwatch/arp-%i.dat $OPTIONS
 Restart=on-failure
 RestartSec=10
+# arpwatch 3.x mails every report to root through /usr/sbin/sendmail, with no option to
+# turn it off, and the filters below kill sendmail (SIGSYS, a core dump per report). The
+# reports reach the manager through syslog (rsyslog arp.conf): no mail
+BindReadOnlyPaths=/usr/bin/true:/usr/sbin/sendmail
 
 ProtectProc=invisible
 CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN CAP_SETGID CAP_SETUID
