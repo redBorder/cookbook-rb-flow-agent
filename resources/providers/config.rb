@@ -313,6 +313,22 @@ action :add do
       end
     end
 
+    # arpwatch 3.x watches one interface: an arpwatch@<interface> per interface with arp enabled
+    execute 'arpwatch_daemon_reload' do
+      command 'systemctl daemon-reload'
+      action :nothing
+    end
+
+    template '/etc/systemd/system/arpwatch@.service' do
+      source 'arpwatch@.service.erb'
+      owner 'root'
+      group 'root'
+      cookbook 'rb-flow-agent'
+      mode '0644'
+      retries 2
+      notifies :run, 'execute[arpwatch_daemon_reload]', :immediately
+    end
+
     template '/etc/sysconfig/arpwatch' do
       source 'arpwatch.erb'
       owner 'root'
@@ -320,8 +336,6 @@ action :add do
       cookbook 'rb-flow-agent'
       mode '0644'
       retries 2
-      variables(arp_ifaces: arp_ifaces)
-      notifies :restart, 'service[arpwatch]', :delayed
     end
 
     service 'rsyslog' do
@@ -330,10 +344,37 @@ action :add do
       action [:enable, :start]
     end
 
+    # arpwatch.service of the package watches no interface of ours: replaced by the instances
     service 'arpwatch' do
-      supports status: true, reload: true, restart: true, start: true, enable: true
       ignore_failure true
-      action [:enable, :start]
+      action [:stop, :disable]
+    end
+
+    # it failed in every start with the options of arpwatch 2.x: out of systemctl --failed
+    execute 'arpwatch_reset_failed' do
+      command 'systemctl reset-failed arpwatch.service'
+      only_if 'systemctl is-failed --quiet arpwatch.service'
+    end
+
+    arp_ifaces.uniq.each do |iface|
+      service "arpwatch@#{iface}" do
+        supports status: true, restart: true, start: true, enable: true
+        ignore_failure true
+        action [:enable, :start]
+        subscribes :restart, 'template[/etc/systemd/system/arpwatch@.service]', :delayed
+        subscribes :restart, 'template[/etc/sysconfig/arpwatch]', :delayed
+      end
+    end
+
+    # instances of the interfaces whose arp was disabled or that are gone
+    ::Dir.glob('/etc/systemd/system/multi-user.target.wants/arpwatch@*.service').each do |unit|
+      iface = ::File.basename(unit, '.service').sub('arpwatch@', '')
+      next if arp_ifaces.include?(iface)
+
+      service "arpwatch@#{iface}" do
+        ignore_failure true
+        action [:stop, :disable]
+      end
     end
 
     Chef::Log.info('redborder-flow-agent cookbook has been processed')
