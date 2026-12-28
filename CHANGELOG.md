@@ -1,6 +1,13 @@
 cookbook-rb-flow-agent CHANGELOG
 ===============
 
+## 1.1.2
+
+  - Miguel Negrón
+    - [2c02c29] Merge pull request #5 from redBorder/feature/sbom
+  - manegron
+    - [2c02c29] Generate the SBOM and the vulnerability report of each release
+
 ## 1.1.1
 
   - Miguel Negrón
