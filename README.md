@@ -13,6 +13,6 @@ The webui stores it as protocol type `Kafka`. A proxy writes to its local Kafka;
 ## Attributes
 
 - `node['redborder']['interfaces']`: Hash of network interfaces containing destination IP/port, protocol, observation ID, CPU cores and affinity, `home_nets`, `split_subnets` (`{subnet, sensor_uuid}` rows, redborder output only) and the agent settings. The config file is always written in full.
-- `node['redborder']['http2k']['insecure']` / `['ca_file']`: Verification of the manager certificate with the redborder output on sensors. Not verified by default (`insecure` true) until the CA is installed in the sensors.
+- `node['redborder']['http2k']['insecure']` / `['ca_file']`: Verification of the manager certificate with the redborder output on sensors. Not verified by default (`insecure` true) until rb-common installs the CA of the manager and checks the certificate of http2k; from then on it is always verified.
 - `resources/config.rb`: Defaults used when an interface doesn't set a value (agent settings, output, ports, user, paths).
 - `files/default/ja4_signatures.yaml`: JA4 signature database installed to `/etc/redborder-flow-agent/ja4_signatures.yaml` (the agent package doesn't ship it). Update the signatures here.

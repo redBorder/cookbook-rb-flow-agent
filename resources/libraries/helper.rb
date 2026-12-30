@@ -43,7 +43,8 @@ module RbFlowAgent
       {
         url: cdomain.empty? || sensor_uuid.empty? ? nil : "https://http2k.#{cdomain}/rbdata/#{sensor_uuid}/#{new_resource.kafka_topic}",
         ca_file: (node.dig('redborder', 'http2k', 'ca_file') || new_resource.http2k_ca_file).to_s,
-        insecure: [true, 'true', 1, '1'].include?(insecure),
+        # rb-common creates this file when the certificate of http2k is valid for the CA of the manager
+        insecure: [true, 'true', 1, '1'].include?(insecure) && !::File.exist?("/etc/redborder/manager-tls/http2k.#{cdomain}"),
       }
     end
 

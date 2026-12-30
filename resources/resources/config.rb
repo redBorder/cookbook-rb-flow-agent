@@ -14,7 +14,7 @@ attribute :protocol_type, kind_of: String, default: 'NetFlow v9'
 attribute :flow_mode, kind_of: String, default: 'unidirectional'
 attribute :kafka_port, kind_of: Integer, default: 9092
 attribute :kafka_topic, kind_of: String, default: 'rb_flow'
-# The manager certificate can't be verified until its CA is installed in the sensors.
+# Used until rb-common installs the CA of the manager and checks the http2k certificate, then it is always verified.
 # node['redborder']['http2k']['insecure'] and ['ca_file'] override these.
 attribute :http2k_insecure, kind_of: [TrueClass, FalseClass], default: true
 attribute :http2k_ca_file, kind_of: String, default: '' # empty = system CAs
