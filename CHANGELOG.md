@@ -1,6 +1,13 @@
 cookbook-rb-flow-agent CHANGELOG
 ===============
 
+## 1.1.5
+
+  - Miguel Negrón
+    - [732c7d3] Merge pull request #12 from redBorder/improvement/#28026_cookbook_sbom_deps
+  - manegron
+    - [a51126e] Add the cookbook dependencies and the installed packages to the SBOM
+
 ## 1.1.4
 
   - Miguel Negrón
