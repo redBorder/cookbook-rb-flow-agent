@@ -10,6 +10,7 @@ action :add do
     log_dir = new_resource.log_dir
     ja4_signatures_file = new_resource.ja4_signatures_file
     kafka_brokers = ["kafka.service:#{node.dig('redborder', 'kafka', 'port') || new_resource.kafka_port}"]
+    http2k = flow_agent_http2k
 
     # nDPI build (static, no libndpi needed). Flavors ship the same files, so drop the others first
     %w(redborder-flow-agent redborder-flow-agent-ndpi).each do |pkg|
@@ -160,7 +161,10 @@ action :add do
 
         has_dst = iface['dstAddress'] && !iface['dstAddress'].empty?
         protocol_raw = (iface['protocol_type'] || new_resource.protocol_type).to_s.downcase
-        kafka = protocol_raw == 'kafka'
+        # redborder output, stored as 'Kafka' by the webui: JSON flows with the flow sensor enrichment.
+        # A proxy writes to its local kafka, a sensor sends them to the manager http2k.
+        redborder_output = protocol_raw == 'kafka'
+        use_http2k = redborder_output && !flow_agent_proxy?
         observation_id = iface['observationId'] && !iface['observationId'].empty? ? iface['observationId'] : '0'
         flow_sensor = flow_agent_flow_sensor(observation_id)
 
@@ -172,10 +176,14 @@ action :add do
                   else has_dst || iface['iface_type'] == 'Span Port'
                   end
         # NetFlow and sFlow need a destination
-        enabled &&= kafka || has_dst
-        # Kafka flows need the flow sensor enrichment, f2k also drops flows from unknown sensors
-        if enabled && kafka && flow_sensor.nil?
+        enabled &&= redborder_output || has_dst
+        # These flows need the flow sensor enrichment, f2k also drops flows from unknown sensors
+        if enabled && redborder_output && flow_sensor.nil?
           Chef::Log.warn("rb-flow-agent: no flow sensor with ip #{node['ipaddress']} and observation id #{observation_id}, #{service_name} not started")
+          enabled = false
+        end
+        if enabled && use_http2k && http2k[:url].nil?
+          Chef::Log.warn("rb-flow-agent: the node has no sensor_uuid or cdomain, #{service_name} not started")
           enabled = false
         end
 
@@ -213,7 +221,9 @@ action :add do
             end
           end
 
-          exporter_type = if kafka
+          exporter_type = if use_http2k
+                            'http2k'
+                          elsif redborder_output
                             'kafka'
                           elsif protocol_raw.include?('sflow')
                             'sflow'
@@ -225,12 +235,12 @@ action :add do
                             'netflow9'
                           end
 
-          # Collector ip:port (export), the kafka output doesn't use it
+          # Collector ip:port (export), the redborder output doesn't use it
           target_host, target_port = iface['dstAddress'].to_s.split(':')
           target_host = new_resource.target_host if target_host.to_s.empty?
           target_port = (exporter_type == 'sflow' ? new_resource.sflow_port : new_resource.netflow_port) if target_port.to_s.empty?
 
-          if kafka
+          if redborder_output
             # Same sensor identity and enrichment f2k gave to the flows
             sensor_name = flow_sensor['rbname'] || flow_sensor.name
             sensor_ip = flow_sensor['ipaddress']
@@ -240,8 +250,8 @@ action :add do
             sensor_ip = node['ipaddress']
             enrichment = {}
           end
-          # Split traffic: subnets to other flow sensors, only with kafka (NetFlow / sFlow can't carry a sensor)
-          split_sensors, split_nodes = kafka ? flow_agent_split_sensors((iface['split_subnets'] || []).map(&:to_hash), enrichment) : [[], []]
+          # Split traffic: subnets to other flow sensors, only with the redborder output (NetFlow / sFlow can't carry a sensor)
+          split_sensors, split_nodes = redborder_output ? flow_agent_split_sensors((iface['split_subnets'] || []).map(&:to_hash), enrichment) : [[], []]
 
           # Home nets of the interface are added to the flow sensors' ones (main and split); one list in the agent
           home_nets = Array(iface['home_nets']).map(&:to_s).reject(&:empty?)
@@ -260,8 +270,8 @@ action :add do
           engine_type = obs_num && exporter_type == 'netflow5' ? obs_num : new_resource.engine_type
           source_id = obs_num && %w(netflow9 ipfix).include?(exporter_type) ? obs_num : new_resource.source_id
           # unidirectional = upstream + downstream records like f2k (default); bidirectional only
-          # with kafka, NetFlow / IPFIX / sFlow count one direction per record
-          flow_mode = kafka && iface['flow_mode'].to_s.casecmp('bidirectional').zero? ? 'bidirectional' : new_resource.flow_mode
+          # with the redborder output, NetFlow / IPFIX / sFlow count one direction per record
+          flow_mode = redborder_output && iface['flow_mode'].to_s.casecmp('bidirectional').zero? ? 'bidirectional' : new_resource.flow_mode
 
           template "#{config_dir}/#{iface_key}.yaml" do
             source 'redborder-flow-agent.yaml.erb'
@@ -289,7 +299,8 @@ action :add do
               source_id: source_id,
               sampling_rate: sampling_rate,
               kafka_brokers: kafka_brokers,
-              kafka_topic: new_resource.kafka_topic
+              kafka_topic: new_resource.kafka_topic,
+              http2k: http2k
             )
             notifies :restart, "service[#{service_name}]", :delayed
           end
